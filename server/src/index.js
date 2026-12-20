@@ -7,6 +7,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 
 import { runMigrations } from './db/pg-migrate.js';
+import { pruneConnectTickets } from './controllers/auth.controller.js';
 import { query } from './db/pg-connection.js';
 import { initFirebase } from './lib/firebase.js';
 
@@ -213,6 +214,7 @@ async function start() {
   }
 
   await runMigrations();
+  await pruneConnectTickets().catch((err) => console.error('[ops-connect] prune failed:', err.message));
   await failInterruptedJobs();
   initFirebase();
   serveSpas();

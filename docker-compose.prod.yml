@@ -56,6 +56,8 @@ services:
       ADMIN_APP_HOST: ${ADMIN_APP_HOST:-app.bcodetech.com}
       ADMIN_APP_URL: ${ADMIN_APP_URL:-https://app.bcodetech.com}
       ALLOW_PUBLIC_SIGNUP: ${ALLOW_PUBLIC_SIGNUP:-false}
+      # B-Code Ops' public key for one-click Connect (empty = Connect off).
+      OPS_CONNECT_PUBLIC_KEY: ${OPS_CONNECT_PUBLIC_KEY:-}
       CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:-}
       CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:-}
       CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:-}

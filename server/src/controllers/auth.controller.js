@@ -3,6 +3,7 @@ import { query } from '../db/pg-connection.js';
 import { generateToken } from '../lib/utils.js';
 import cloudinary from '../lib/cloudinary.js';
 import { mapUser } from '../lib/mappers.js';
+import { verifyTicket } from '../lib/ops-connect.js';
 
 const USER_RETURNING = `id, full_name, email, role, profile_pic, details, fcm_tokens, created_at, updated_at`;
 
@@ -194,3 +195,28 @@ export const checkAuth = (req, res) => {
     res.status(500).json({ message: 'Internal Server Error' });
   }
 };
+
+// GET /api/auth/ops-connect?ticket=… — one-click login from B-Code Ops (see lib/ops-connect.js).
+export const opsConnect = async (req, res) => {
+  const publicKeyPem = process.env.OPS_CONNECT_PUBLIC_KEY;
+  if (!publicKeyPem) return res.status(404).json({ message: 'Not found' });
+  const deny = () => res.status(403).type('text/plain').send('Connect link is invalid or expired');
+  try {
+    const audience = new URL(process.env.ADMIN_APP_URL || 'https://app.bcodetech.com').origin;
+    const { sub, jti } = verifyTicket(String(req.query.ticket || ''), { publicKeyPem, audience });
+    const used = await query('INSERT INTO ops_connect_tickets (jti) VALUES ($1) ON CONFLICT DO NOTHING RETURNING jti', [jti]);
+    if (!used.rowCount) return deny();
+    const user = await query("SELECT id FROM users WHERE lower(email) = lower($1) AND role = 'admin'", [sub]);
+    if (!user.rows[0]) return deny();
+    generateToken(user.rows[0].id, res);
+    res.set('Cache-Control', 'no-store');
+    res.set('Referrer-Policy', 'no-referrer');
+    return res.redirect(302, '/');
+  } catch {
+    return deny();
+  }
+};
+
+export async function pruneConnectTickets() {
+  await query("DELETE FROM ops_connect_tickets WHERE used_at < now() - interval '1 day'");
+}

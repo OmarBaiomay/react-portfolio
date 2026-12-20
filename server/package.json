@@ -9,7 +9,8 @@
     "dev": "nodemon --watch src --watch ../shared src/index.js",
     "migrate": "node src/db/pg-migrate.js",
     "seed": "node src/scripts/seedData.js",
-    "start:prod": "NODE_ENV=production SERVE_CLIENT=true node src/index.js"
+    "start:prod": "NODE_ENV=production SERVE_CLIENT=true node src/index.js",
+    "test": "node --test src"
   },
   "author": "B-Code",
   "license": "MIT",

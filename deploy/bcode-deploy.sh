@@ -34,7 +34,7 @@ HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-180}
 KEEP=${KEEP:-6}
 DOCKER=${DOCKER:-docker}
 LOG_DIR=${LOG_DIR:-/var/log/bcode-deploy}
-OPS_TABLES=(_ops_migrations project_repos repo_environments branch_deploy_settings pushes push_commits deploys ops_activity webhook_deliveries)
+OPS_TABLES=(_ops_migrations project_repos repo_environments branch_deploy_settings pushes push_commits deploys ops_activity webhook_deliveries repo_stack)
 
 die() { echo "bcode-deploy: $*" >&2; exit 1; }
 say() { echo "bcode-deploy: $*"; }
