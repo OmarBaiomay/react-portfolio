@@ -36,6 +36,8 @@ services:
       args:
         VITE_API_BASE_URL: /api
         VITE_API_URL: /api
+    # Each build is tagged with its commit (deploy/bcode-deploy.sh sets APP_TAG).
+    image: b-code-app:${APP_TAG:-latest}
     container_name: bcode-app
     restart: unless-stopped
     # Headless Chromium needs more than Docker's 64 MB default /dev/shm.

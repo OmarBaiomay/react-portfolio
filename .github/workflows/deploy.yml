@@ -20,6 +20,12 @@ on:
         required: false
         type: string
         default: ''
+      data:
+        description: Database handling (staging fresh = copy production again; production restore_db = go back with that build's database)
+        required: false
+        type: choice
+        options: [keep, fresh, restore_db]
+        default: keep
 
 permissions:
   contents: read
@@ -40,12 +46,15 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           ENVIRONMENT: ${{ inputs.environment }}
           SHA: ${{ inputs.sha || github.sha }}
+          DATA: ${{ inputs.data || 'keep' }}
         run: |
           set -euo pipefail
           [[ "$SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "bad sha"; exit 1; }
-          [[ "$ENVIRONMENT" =~ ^[a-z]+$ ]] || { echo "bad environment"; exit 1; }
+          [[ "$ENVIRONMENT" =~ ^(production|staging)$ ]] || { echo "bad environment"; exit 1; }
+          [[ "$DATA" =~ ^(keep|fresh|restore_db)$ ]] || { echo "bad data mode"; exit 1; }
+          ARGS="$ENVIRONMENT $SHA"; [ "$DATA" = keep ] || ARGS="$ARGS $DATA"
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key && chmod 600 ~/.ssh/deploy_key
           printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
           ssh -i ~/.ssh/deploy_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes \
-            "root@$DEPLOY_HOST" "$ENVIRONMENT $SHA"
+            "root@$DEPLOY_HOST" "$ARGS"
