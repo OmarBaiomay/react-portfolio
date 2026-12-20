@@ -188,7 +188,7 @@ export const projects = [
   {
     slug: 'clinorax',
     imgSrc: '/images/projects/clinorax/cover.jpg',
-    liveUrl: 'https://clinorax.b-code.tech/',
+    liveUrl: 'https://clinora-x.com/',
     industry: 'healthcare',
     year: '2026',
     services: ['software'],
