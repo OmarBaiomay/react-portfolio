@@ -56,3 +56,7 @@ See [DEPLOY.md](DEPLOY.md) for Cloudflare + VPS.
 - Client build prerenders `/` and `/work/:slug` for crawlers
 - Submit sitemap in Google/Bing: [client/SEO.md](client/SEO.md)
 
+
+## Deploys
+
+Pushes to `staging` build https://stage.bcodetech.com (copy of production data, basic auth) and pushes to `main` build https://bcodetech.com, both through B-Code Ops (https://ops.bcodetech.com) and `deploy/bcode-deploy.sh`.
