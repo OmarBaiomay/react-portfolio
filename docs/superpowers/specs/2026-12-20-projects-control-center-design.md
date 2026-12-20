@@ -24,7 +24,7 @@ The per-branch decision "does a push here deploy, and to where?" must be a **set
 
 A **separate service, `ops/`, in this repo**, with its own container and its own nginx host `ops.bcodetech.com`:
 
-- It shares the B-Code Postgres database (the `projects` table and its own new tables) and **B-Code logins**: it verifies the same JWT (`JWT_SECRET`) and only lets `admin` users in.
+- It shares the B-Code Postgres database (the `projects` table and its own new tables) and **B-Code logins**: ops has its own login form that checks the same `users` table (bcrypt) and only lets `admin` users in. It issues its own cookie signed with a separate `OPS_JWT_SECRET`. The B-Code cookie is host-only on app.bcodetech.com, and a leaked `JWT_SECRET` must not open ops.
 - **Only the ops service holds the GitHub credential and, later, server credentials.** The public B-Code site and CMS (`bcode-app`) never hold them, so a bug in the public site can't reach deploy or merge power.
 - The B-Code admin's Projects page links to `ops.bcodetech.com/projects/:id`.
 - Stack matches the rest of the repo: Express + `pg` server, React + Vite + Tailwind client, built into one container.
