@@ -7,7 +7,7 @@ import { contentAPI } from '../services/api';
  * on the marketing site rather than the dashboard.
  */
 const SITE_ORIGIN = (
-  import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ? 'http://localhost:5173' : 'https://b-code.tech')
+  import.meta.env.VITE_SITE_URL || (import.meta.env.DEV ? 'http://localhost:5173' : 'https://bcodetech.com')
 ).replace(/\/$/, '');
 
 /** Make a stored image path viewable from the dashboard. */

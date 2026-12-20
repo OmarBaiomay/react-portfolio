@@ -4,7 +4,7 @@
  * Always LTR: it shows code, regardless of the page language.
  */
 const CODE = [
-  [{ c: 'text-muted/70', t: '// b-code.tech' }],
+  [{ c: 'text-muted/70', t: '// bcodetech.com' }],
   [
     { c: 'text-accent', t: 'const ' },
     { c: 'text-ink', t: 'project ' },

@@ -9,13 +9,13 @@ Runs **alongside** other stacks (e.g. playstation-lounge at `/opt/arena`).
 
 | URL | Purpose |
 |-----|---------|
-| `https://b-code.tech` | Public marketing site |
-| `https://app.b-code.tech` | Admin dashboard (installable PWA) |
+| `https://bcodetech.com` | Public marketing site |
+| `https://app.bcodetech.com` | Admin dashboard (installable PWA) |
 
 ## Prerequisites
 
 - Ubuntu VPS with Docker + Docker Compose
-- Domain (e.g. `b-code.tech`) on Cloudflare DNS
+- Domain (e.g. `bcodetech.com`) on Cloudflare DNS
 - GitHub repo: `OmarBaiomay/react-portfolio`
 - SSH access as root (or a user in the `docker` group)
 
@@ -48,9 +48,9 @@ Set at least:
 APP_PORT=3002
 POSTGRES_PASSWORD='…strong…'
 JWT_SECRET='…long-random…'
-CLIENT_ORIGIN=https://b-code.tech,https://www.b-code.tech,https://app.b-code.tech
-ADMIN_APP_HOST=app.b-code.tech
-ADMIN_APP_URL=https://app.b-code.tech
+CLIENT_ORIGIN=https://bcodetech.com,https://www.bcodetech.com,https://app.bcodetech.com
+ADMIN_APP_HOST=app.bcodetech.com
+ADMIN_APP_URL=https://app.bcodetech.com
 ALLOW_PUBLIC_SIGNUP=true   # only for first admin, then set false
 ```
 
@@ -68,7 +68,7 @@ Expected containers: `bcode-app`, `bcode-pg-prod` (arena’s containers stay unt
 ## 4. Cloudflare + TLS + nginx
 
 1. DNS A record `@` → VPS IP (see [deploy/ssl/CLOUDFLARE.md](deploy/ssl/CLOUDFLARE.md))
-2. Issue cert for `b-code.tech` + `www.b-code.tech`
+2. Issue cert for `bcodetech.com` + `www.bcodetech.com`
 3. Install a **separate** nginx site (do not edit arena’s site):
 
 ```bash
@@ -78,7 +78,7 @@ sudo ln -sf /etc/nginx/sites-available/b-code /etc/nginx/sites-enabled/b-code
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-## 4b. Admin PWA subdomain (`app.b-code.tech`)
+## 4b. Admin PWA subdomain (`app.bcodetech.com`)
 
 1. **Cloudflare DNS:** A record `app` → VPS IP (grey cloud during first cert issue)
 2. **TLS:**
@@ -87,7 +87,7 @@ sudo nginx -t && sudo systemctl reload nginx
 certbot certonly \
   --dns-cloudflare \
   --dns-cloudflare-credentials /etc/bcode-cloudflare.ini \
-  -d app.b-code.tech
+  -d app.bcodetech.com
 ```
 
 3. **nginx** (separate site file):
@@ -98,13 +98,13 @@ sudo ln -sf /etc/nginx/sites-available/b-code-app /etc/nginx/sites-enabled/b-cod
 sudo nginx -t && sudo systemctl reload nginx
 ```
 
-4. Open **`https://app.b-code.tech`** — install from browser (Chrome → Install app / Add to Home Screen).
+4. Open **`https://app.bcodetech.com`** — install from browser (Chrome → Install app / Add to Home Screen).
 
-`https://b-code.tech/admin/` redirects to the app subdomain automatically.
+`https://bcodetech.com/admin/` redirects to the app subdomain automatically.
 
 ## 5. First admin
 
-1. With `ALLOW_PUBLIC_SIGNUP=true`, open `https://app.b-code.tech/`
+1. With `ALLOW_PUBLIC_SIGNUP=true`, open `https://app.bcodetech.com/`
 2. Create the admin account
 3. Set `ALLOW_PUBLIC_SIGNUP=false` in `.env.production`
 4. Recreate app:
@@ -128,9 +128,9 @@ chmod +x /opt/b-code/deploy/webhook/deploy.sh
 
 ## 7. SEO after go-live
 
-- OG: `https://b-code.tech/images/og-cover.png`
-- Sitemap: `https://b-code.tech/sitemap.xml`
-- AI: `https://b-code.tech/llms.txt`
+- OG: `https://bcodetech.com/images/og-cover.png`
+- Sitemap: `https://bcodetech.com/sitemap.xml`
+- AI: `https://bcodetech.com/llms.txt`
 - Submit in Google/Bing: [client/SEO.md](client/SEO.md)
 
 ## Useful commands

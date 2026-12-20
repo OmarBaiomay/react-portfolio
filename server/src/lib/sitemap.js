@@ -2,7 +2,7 @@ import { query } from '../db/pg-connection.js';
 import { mergeContent } from '../../../shared/content/index.js';
 import { publishedPostSlugs } from '../controllers/blog.controller.js';
 
-const SITE_URL = (process.env.SITE_URL || 'https://b-code.tech').replace(/\/$/, '');
+const SITE_URL = (process.env.SITE_URL || 'https://bcodetech.com').replace(/\/$/, '');
 
 const escapeXml = (s) =>
   String(s).replace(/[<>&'"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;' })[c]);

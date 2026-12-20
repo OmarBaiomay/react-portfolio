@@ -3,7 +3,7 @@ Allow: /
 Disallow: /admin
 Disallow: /api/
 
-Sitemap: https://b-code.tech/sitemap.xml
+Sitemap: https://bcodetech.com/sitemap.xml
 
 # AI / agentic search crawlers — allow indexing of public company content
 User-agent: GPTBot

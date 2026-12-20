@@ -42,7 +42,7 @@ function shell({ title, eyebrow, bodyHtml, footerNote }) {
       </div>
       <div style="padding:16px 24px 22px;border-top:1px solid #f0f0f1;background:#fafafa;">
         <p style="margin:0;font-size:12px;line-height:1.55;color:#71717a;">
-          ${footerNote || 'B-Code · Software that moves business forward · <a href="https://b-code.tech" style="color:#e04a0c;text-decoration:none;">b-code.tech</a>'}
+          ${footerNote || 'B-Code · Software that moves business forward · <a href="https://bcodetech.com" style="color:#e04a0c;text-decoration:none;">bcodetech.com</a>'}
         </p>
       </div>
     </div>
@@ -96,7 +96,7 @@ export function buildAdminLeadHtml(lead) {
     eyebrow: 'B-Code Admin',
     bodyHtml,
     footerNote:
-      'Open this lead in the admin dashboard · <a href="https://app.b-code.tech/leads" style="color:#e04a0c;text-decoration:none;">app.b-code.tech/leads</a>',
+      'Open this lead in the admin dashboard · <a href="https://app.bcodetech.com/leads" style="color:#e04a0c;text-decoration:none;">app.bcodetech.com/leads</a>',
   });
 }
 
@@ -143,7 +143,7 @@ export function buildCustomerConfirmHtml(lead) {
     eyebrow: 'B-Code',
     bodyHtml,
     footerNote:
-      'B-Code · <a href="https://b-code.tech" style="color:#e04a0c;text-decoration:none;">b-code.tech</a> · You received this because you submitted the contact form.',
+      'B-Code · <a href="https://bcodetech.com" style="color:#e04a0c;text-decoration:none;">bcodetech.com</a> · You received this because you submitted the contact form.',
   });
 }
 
@@ -172,7 +172,7 @@ async function sendOne({ resend, from, to, subject, html, replyTo, preview }) {
 export async function sendLeadEmails(lead) {
   const resend = getClient();
   const adminTo = process.env.LEAD_NOTIFY_EMAIL || 'baiomayomar@gmail.com';
-  const from = process.env.RESEND_FROM || 'B-Code <notification@b-code.tech>';
+  const from = process.env.RESEND_FROM || 'B-Code <notification@bcodetech.com>';
 
   if (!resend) {
     console.warn('[resend] RESEND_API_KEY not set — skipping lead emails');

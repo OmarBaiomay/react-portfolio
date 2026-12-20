@@ -1,5 +1,5 @@
 # Optional reverse proxy in front of docker-compose.prod.yml (app on 127.0.0.1:3002).
-# Replace b-code.tech and SSL paths.
+# Replace bcodetech.com and SSL paths.
 # Keep playstation-lounge on its own nginx site / port (often :3001).
 
 upstream bcode_app {
@@ -10,17 +10,17 @@ upstream bcode_app {
 server {
     listen 80;
     listen [::]:80;
-    server_name b-code.tech www.b-code.tech;
+    server_name bcodetech.com www.bcodetech.com;
     return 301 https://$host$request_uri;
 }
 
 server {
     listen 443 ssl http2;
     listen [::]:443 ssl http2;
-    server_name b-code.tech www.b-code.tech;
+    server_name bcodetech.com www.bcodetech.com;
 
-    ssl_certificate     /etc/letsencrypt/live/b-code.tech/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/b-code.tech/privkey.pem;
+    ssl_certificate     /etc/letsencrypt/live/bcodetech.com/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/bcodetech.com/privkey.pem;
 
     client_max_body_size 10m;
 

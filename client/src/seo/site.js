@@ -2,7 +2,7 @@
 export const SITE = {
   name: 'B-Code',
   legalName: 'B-Code',
-  url: 'https://b-code.tech',
+  url: 'https://bcodetech.com',
   localeDefault: 'ar_SA',
   localeAlternate: 'en_US',
   languageDefault: 'ar',

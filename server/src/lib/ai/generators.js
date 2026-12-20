@@ -34,7 +34,7 @@ const uniqueSlug = (base, taken) => {
   return slug;
 };
 
-const COMPANY = `B-Code is a software company in Saudi Arabia (b-code.tech). It builds modern websites,
+const COMPANY = `B-Code is a software company in Saudi Arabia (bcodetech.com). It builds modern websites,
 implements and customizes Odoo ERP, and develops custom software for growing companies. Its own
 website and all content are bilingual: English and Arabic (Modern Standard Arabic, right-to-left).`;
 

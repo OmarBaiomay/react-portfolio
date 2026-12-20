@@ -5,7 +5,7 @@ Move DNS to Cloudflare (free). Domain registration can stay with your registrar.
 ## 1. Add the domain to Cloudflare
 
 1. Create an account at https://dash.cloudflare.com
-2. Add site: `b-code.tech` → Free plan
+2. Add site: `bcodetech.com` → Free plan
 3. Cloudflare shows 2 nameservers — set those at your registrar
 
 ## 2. DNS records
@@ -14,7 +14,7 @@ Move DNS to Cloudflare (free). Domain registration can stay with your registrar.
 |------|------|---------|-------|
 | A | `@` | `YOUR_VPS_IP` | DNS only (grey) during first SSL issue |
 | A | `app` | `YOUR_VPS_IP` | DNS only (grey) — admin PWA |
-| CNAME | `www` | `b-code.tech` | DNS only (grey) |
+| CNAME | `www` | `bcodetech.com` | DNS only (grey) |
 
 After certificates work, you can orange-cloud the A record (Full Strict SSL).
 
@@ -28,9 +28,9 @@ chmod 600 /etc/bcode-cloudflare.ini
 certbot certonly \
   --dns-cloudflare \
   --dns-cloudflare-credentials /etc/bcode-cloudflare.ini \
-  -d b-code.tech \
-  -d www.b-code.tech \
-  -d app.b-code.tech
+  -d bcodetech.com \
+  -d www.bcodetech.com \
+  -d app.bcodetech.com
 ```
 
 ## 4. Cloudflare SSL mode

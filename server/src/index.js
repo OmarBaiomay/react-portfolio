@@ -133,7 +133,7 @@ function requestHost(req) {
 }
 
 function isAdminAppHost(req) {
-  const host = (process.env.ADMIN_APP_HOST || 'app.b-code.tech').toLowerCase();
+  const host = (process.env.ADMIN_APP_HOST || 'app.bcodetech.com').toLowerCase();
   return requestHost(req) === host;
 }
 
@@ -144,7 +144,7 @@ function serveSpas() {
 
   const clientDist = resolveClientDist();
   const adminDist = resolveAdminDist();
-  const adminAppUrl = (process.env.ADMIN_APP_URL || 'https://app.b-code.tech').replace(/\/$/, '');
+  const adminAppUrl = (process.env.ADMIN_APP_URL || 'https://app.bcodetech.com').replace(/\/$/, '');
 
   if (fs.existsSync(adminDist)) {
     // Legacy path on marketing domain → admin subdomain
@@ -155,7 +155,7 @@ function serveSpas() {
       return res.redirect(301, target);
     });
 
-    // Admin PWA at app.b-code.tech (root)
+    // Admin PWA at app.bcodetech.com (root)
     app.use((req, res, next) => {
       if (!isAdminAppHost(req) || req.path.startsWith('/api')) return next();
       return express.static(adminDist, { index: false })(req, res, next);
