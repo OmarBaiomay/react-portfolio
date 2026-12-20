@@ -4,7 +4,7 @@ export const sections = [
   { id: 'services', visible: true },
   { id: 'industries', visible: true },
   { id: 'portfolio', visible: true },
-  { id: 'pricing', visible: true },
+  { id: 'pricing', visible: false },
   { id: 'process', visible: true },
   { id: 'tech', visible: true },
   { id: 'about', visible: true },

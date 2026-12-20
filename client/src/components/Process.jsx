@@ -1,7 +1,10 @@
 import { useLanguage } from '../context/LanguageContext';
+import { useContent } from '../context/ContentContext';
 
 const Process = () => {
   const { t } = useLanguage();
+  const { sections } = useContent();
+  const showPricing = sections.some((s) => s.id === 'pricing' && s.visible !== false);
 
   return (
     <section id="process" className="section">
@@ -42,12 +45,14 @@ const Process = () => {
               >
                 {t.cta.requestQuote}
               </a>
-              <a
-                href="#pricing"
-                className="inline-flex items-center justify-center rounded-md border border-white/40 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
-              >
-                {t.cta.seePricing}
-              </a>
+              {showPricing && (
+                <a
+                  href="#pricing"
+                  className="inline-flex items-center justify-center rounded-md border border-white/40 px-5 py-3 text-sm font-semibold text-white transition hover:bg-white/10"
+                >
+                  {t.cta.seePricing}
+                </a>
+              )}
             </div>
           </div>
         </div>
