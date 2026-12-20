@@ -41,7 +41,8 @@ services:
     # Headless Chromium needs more than Docker's 64 MB default /dev/shm.
     shm_size: '512mb'
     ports:
-      - '${APP_PORT:-3002}:3001'
+      # Localhost only: nginx terminates TLS; Docker-published ports bypass ufw.
+      - '127.0.0.1:${APP_PORT:-3002}:3001'
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-bcode}
       NODE_ENV: production
