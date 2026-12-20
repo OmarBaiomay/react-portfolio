@@ -37,7 +37,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60   # the server waits at most 15 min for its lock, and the deploy itself runs detached
     steps:
       - name: Deploy over SSH
         env:

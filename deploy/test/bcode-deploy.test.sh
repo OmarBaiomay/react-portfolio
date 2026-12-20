@@ -17,6 +17,7 @@ git clone -q "$T/origin" "$T/prod"; git clone -q "$T/origin" "$T/staging"
 SHA2=$(commit two)
 touch "$T/origin/server/src/db/migrations/002_more.sql"; git -C "$T/origin" add -A
 SHA3=$(commit three)   # adds a migration
+SHA4=$(commit four)    # same migrations as three
 printf 'POSTGRES_USER=postgres\nPOSTGRES_DB=bcode\nPOSTGRES_PASSWORD=x\n' > "$T/prod/.env.production"
 cp "$T/prod/.env.production" "$T/staging/.env.staging"
 echo "$SHA1" > "$T/prod/.live-sha"
@@ -35,6 +36,7 @@ case "$args" in
   "tag "*) echo "$3" >> "$FAKE/images" ;;
   "exec "*pg_dump*) echo DUMPDATA ;;
   "exec "*to_regclass*) if [ -e "$FAKE/staging_empty" ]; then echo f; else echo t; fi ;;
+  "exec -i "*psql*) cat >/dev/null; [ ! -e "$FAKE/psql_fails" ] || exit 3 ;;
   *) cat >/dev/null 2>&1 || true ;;
 esac
 FAKE
@@ -44,7 +46,7 @@ chmod +x "$T/bin/docker"
 run() { # run "<ssh original command>" [health-cmd]
   : > "$T/docker.log"
   out=$(SSH_ORIGINAL_COMMAND="$1" PATH="$T/bin:$PATH" DOCKER_LOG="$T/docker.log" FAKE="$T" \
-        PROD_DIR="$T/prod" STAGING_DIR="$T/staging" LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" \
+        PROD_DIR="$T/prod" STAGING_DIR="$T/staging" LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" LOG_DIR="$T/logs" \
         HEALTH_CMD_PRODUCTION="${2:-true}" HEALTH_CMD_STAGING="${2:-true}" HEALTH_TIMEOUT=2 bash "$SCRIPT" 2>&1 </dev/null)
   code=$?
 }
@@ -104,6 +106,9 @@ run "production $SHA2 restore_db" false
 check "fails when the app never gets healthy" [ "$code" -ne 0 ]
 check "rollback restores dump then previous image" [ "$(last_line "pg_restore")" -lt "$(last_line "APP_TAG=$SHA3 .*up -d")" ]
 check "live sha unchanged after rollback" [ "$(cat "$T/prod/.live-sha")" = "$SHA3" ]
+check "rollback stops the failing app before restoring" [ "$(last_line "stop app")" -lt "$(last_line "pg_restore")" ]
+check "restore_db stops the live app before restoring" [ "$(first_line "stop app")" -lt "$(first_line "pg_restore")" ]
+check "rollback is loud about it" grep -q "back on $SHA3" <<< "$out"
 
 for i in 1 2 3 4 5 6 7 8; do echo "b-code-app:old$i" >> "$T/images"; done
 run "production $SHA3"
@@ -112,6 +117,24 @@ check "never prunes the live image" grep -qx "b-code-app:$SHA3" "$T/images"
 for i in 1 2 3 4 5 6 7 8; do echo x > "$T/dumps/old$i.dump"; done
 run "production $SHA3"
 check "keeps 6 newest dumps" [ "$(ls "$T/dumps" | wc -l)" -le 6 ]
+
+# ---------- restore_db always restores ----------
+run "production $SHA4"
+check "forward to an equal-migration build" [ "$code" -eq 0 ]
+run "production $SHA3 restore_db"
+check "restore_db restores even when migrations are equal" logged "pg_restore"
+check "restore_db with equal migrations succeeds" [ "$code" -eq 0 ]
+run "production $SHA3 restore_db"
+check "restore_db of the live build is refused" [ "$code" -ne 0 ]
+check "nothing swapped when restoring the live build" not_logged "up -d"
+run "production $SHA4"
+touch "$T/psql_fails"
+run "production $SHA3 restore_db"
+rm "$T/psql_fails"
+check "a failed restore fails the deploy" [ "$code" -ne 0 ]
+check "a failed restore is reported" grep -qi "restore failed" <<< "$out"
+check "no swap after a failed restore" not_logged "APP_TAG=$SHA3 .*up -d --no-build app"
+check "the live build is back up after a failed restore" logged "APP_TAG=$SHA4 .*up -d --no-build app"
 
 # ---------- staging ----------
 touch "$T/staging_empty"
@@ -133,13 +156,25 @@ check "fresh copies prod data and deletes ai settings" bash -c "grep -q pg_resto
 # ---------- lock ----------
 : > "$T/order"
 ( SSH_ORIGINAL_COMMAND="staging $SHA2" PATH="$T/bin:$PATH" DOCKER_LOG="$T/d1" FAKE="$T" PROD_DIR="$T/prod" STAGING_DIR="$T/staging" \
-  LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" HEALTH_CMD_STAGING="sleep 1" HEALTH_TIMEOUT=5 bash "$SCRIPT" >/dev/null 2>&1 </dev/null; echo first >> "$T/order" ) &
+  LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" LOG_DIR="$T/logs" HEALTH_CMD_STAGING="sleep 1" HEALTH_TIMEOUT=5 bash "$SCRIPT" >/dev/null 2>&1 </dev/null; echo first >> "$T/order" ) &
 sleep 0.3
 SSH_ORIGINAL_COMMAND="staging $SHA2" PATH="$T/bin:$PATH" DOCKER_LOG="$T/d2" FAKE="$T" PROD_DIR="$T/prod" STAGING_DIR="$T/staging" \
-  LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" HEALTH_CMD_STAGING=true HEALTH_TIMEOUT=5 bash "$SCRIPT" >/dev/null 2>&1 </dev/null; code=$?; echo second >> "$T/order"
+  LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" LOG_DIR="$T/logs" HEALTH_CMD_STAGING=true HEALTH_TIMEOUT=5 bash "$SCRIPT" >/dev/null 2>&1 </dev/null; code=$?; echo second >> "$T/order"
 wait
 check "second deploy waits for the lock" [ "$(head -1 "$T/order")" = "first" ]
 check "second deploy still succeeds" [ "$code" -eq 0 ]
+
+# ---------- the deploy outlives its ssh session ----------
+git -C "$T/prod" checkout -q main
+before=$(cat "$T/prod/.live-sha"); target=$SHA4; [ "$before" = "$SHA4" ] && target=$SHA3
+( SSH_ORIGINAL_COMMAND="production $target" PATH="$T/bin:$PATH" DOCKER_LOG="$T/d3" FAKE="$T" PROD_DIR="$T/prod" STAGING_DIR="$T/staging" \
+  LOCK_FILE="$T/lock" DUMP_DIR="$T/dumps" LOG_DIR="$T/logs" HEALTH_CMD_PRODUCTION="sleep 2" HEALTH_TIMEOUT=10 \
+  exec bash "$SCRIPT" >/dev/null 2>&1 </dev/null ) &
+wrapper=$!
+sleep 0.5; kill -TERM "$wrapper" 2>/dev/null; wait "$wrapper" 2>/dev/null
+for _ in $(seq 1 40); do [ "$(cat "$T/prod/.live-sha")" = "$target" ] && break; sleep 0.25; done
+check "deploy finishes after its ssh session is killed" [ "$(cat "$T/prod/.live-sha")" = "$target" ]
+check "the detached deploy keeps a log" bash -c "ls '$T/logs'/*.log >/dev/null 2>&1"
 
 echo "pass=$passes fail=$fails"
 [ "$fails" -eq 0 ]

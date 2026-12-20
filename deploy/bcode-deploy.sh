@@ -18,6 +18,10 @@
 # needs "restore_db", which restores the dump taken when that build was last replaced.
 # Staging runs on a copy of production data (first run, or "fresh"), without ops' tables
 # and without AI keys.
+#
+# The work runs detached from the ssh session (its own session, log in $LOG_DIR), and the
+# ssh side only follows the log: if GitHub's runner times out or the connection drops, the
+# deploy still finishes, rollback included.
 set -euo pipefail
 
 PROD_DIR=${PROD_DIR:-/opt/b-code}
@@ -29,10 +33,52 @@ HEALTH_CMD_STAGING=${HEALTH_CMD_STAGING:-"wget -qO- http://127.0.0.1:3004/api/he
 HEALTH_TIMEOUT=${HEALTH_TIMEOUT:-180}
 KEEP=${KEEP:-6}
 DOCKER=${DOCKER:-docker}
+LOG_DIR=${LOG_DIR:-/var/log/bcode-deploy}
 OPS_TABLES=(_ops_migrations project_repos repo_environments branch_deploy_settings pushes push_commits deploys ops_activity webhook_deliveries)
 
 die() { echo "bcode-deploy: $*" >&2; exit 1; }
 say() { echo "bcode-deploy: $*"; }
+excludes() { local t; for t in "${OPS_TABLES[@]}"; do printf -- '--exclude-table=%s ' "$t"; done; }
+
+# restore_into <db container> <dump file>: puts the whole dump back in one transaction, or
+# changes nothing and fails. Ops shares this database and its tables have foreign keys into
+# users and projects, which pg_restore --clean cannot drop: they are set aside for the restore
+# and put back NOT VALID (ops rows may name users the dump does not have).
+restore_into() {
+  local c=$1 dump=$2 sql ops code=0
+  sql=$(mktemp)
+  if ! "$DOCKER" exec -i "$c" pg_restore --clean --if-exists --no-owner -f - < "$dump" > "$sql"; then
+    rm -f "$sql"; echo "bcode-deploy: $dump is not a readable dump" >&2; return 1
+  fi
+  ops=$(printf "'%s'," "${OPS_TABLES[@]}"); ops="ARRAY[${ops%,}]"
+  {
+    cat <<SQL
+CREATE TEMP TABLE _ops_fk ON COMMIT DROP AS
+  SELECT format('%I.%I', n.nspname, t.relname) AS tbl, c.conname, pg_get_constraintdef(c.oid) AS def
+  FROM pg_constraint c
+  JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+  JOIN pg_class f ON f.oid = c.confrelid
+  WHERE c.contype = 'f' AND t.relname = ANY($ops) AND NOT f.relname = ANY($ops);
+DO \$\$ DECLARE r record; BEGIN
+  FOR r IN SELECT * FROM _ops_fk LOOP EXECUTE format('ALTER TABLE %s DROP CONSTRAINT %I', r.tbl, r.conname); END LOOP;
+END \$\$;
+SQL
+    cat "$sql"
+    cat <<'SQL'
+SET search_path TO public;
+DO $$ DECLARE r record; BEGIN
+  FOR r IN SELECT * FROM _ops_fk LOOP
+    EXECUTE format('ALTER TABLE %s ADD CONSTRAINT %I %s NOT VALID', r.tbl, r.conname, r.def);
+  END LOOP;
+END $$;
+SQL
+  } | "$DOCKER" exec -i "$c" psql -v ON_ERROR_STOP=1 --single-transaction -q -U "$PG_USER" -d "$PG_DB" >/dev/null || code=$?
+  rm -f "$sql"
+  return "$code"
+}
+
+# Tests source this file for its functions only.
+if [ "${BCODE_DEPLOY_LIB:-}" = 1 ]; then return 0 2>/dev/null || exit 0; fi
 
 # ---------- arguments ----------
 read -r -a ARGS <<< "${SSH_ORIGINAL_COMMAND:-$*}"
@@ -54,8 +100,21 @@ case "$ENVIRONMENT" in
   *) die "unknown environment '$ENVIRONMENT' (production or staging)" ;;
 esac
 
+# ---------- detach from the ssh session ----------
+if [ "${BCODE_DEPLOY_DETACHED:-}" != 1 ]; then
+  mkdir -p "$LOG_DIR"; chmod 700 "$LOG_DIR"
+  LOG="$LOG_DIR/$(date +%Y%m%d-%H%M%S)-$ENVIRONMENT-${SHA:0:7}-$$.log"
+  : > "$LOG"
+  BCODE_DEPLOY_DETACHED=1 SSH_ORIGINAL_COMMAND="${ARGS[*]}" setsid -w bash "${BASH_SOURCE[0]}" >> "$LOG" 2>&1 < /dev/null &
+  worker=$!
+  tail -s 0.2 -n +1 -f --pid="$worker" "$LOG" 2>/dev/null || true
+  code=0; wait "$worker" || code=$?
+  ls -1t "$LOG_DIR"/*.log 2>/dev/null | tail -n +31 | xargs -r rm -f
+  exit "$code"
+fi
+
 exec 9>"$LOCK_FILE"
-flock -w 1800 9 || die "another deploy is still running"
+flock -w 900 9 || die "another deploy is still running"
 
 cd "$DIR"
 git fetch --quiet --prune origin
@@ -65,7 +124,6 @@ envval() { grep -E "^$2=" "$1" | tail -1 | cut -d= -f2- | tr -d "\"'"; }
 PG_USER=$(envval "$ENV_FILE" POSTGRES_USER); PG_USER=${PG_USER:-postgres}
 PG_DB=$(envval "$ENV_FILE" POSTGRES_DB); PG_DB=${PG_DB:-bcode}
 compose() { APP_TAG=$1 "$DOCKER" compose --env-file "$ENV_FILE" -f "$COMPOSE" "${@:2}"; }
-excludes() { local t; for t in "${OPS_TABLES[@]}"; do printf -- '--exclude-table=%s ' "$t"; done; }
 has_image() { "$DOCKER" image inspect "$IMAGE:$1" >/dev/null 2>&1; }
 migrations() { git ls-tree --name-only "$1" server/src/db/migrations/ 2>/dev/null | sed 's#.*/##' | sort; }
 
@@ -73,15 +131,15 @@ LIVE=$(cat .live-sha 2>/dev/null || true)
 [[ "$LIVE" =~ ^[0-9a-f]{40}$ ]] || LIVE=""
 say "$ENVIRONMENT -> $SHA${MODE:+ ($MODE)}${LIVE:+, live $LIVE}"
 
-# ---------- going back across a migration ----------
+# ---------- going back, with or without its database ----------
 DUMP_TO_RESTORE=""
-if [ -n "$LIVE" ] && [ "$LIVE" != "$SHA" ]; then
+if [ "$MODE" = restore_db ]; then
+  [ "$SHA" != "$LIVE" ] || die "$SHA is the live build: restore_db puts back an older build's database"
+  DUMP_TO_RESTORE="$DUMP_DIR/$SHA.dump"
+  [ -s "$DUMP_TO_RESTORE" ] || die "no database dump for $SHA, so it cannot be restored"
+elif [ -n "$LIVE" ] && [ "$LIVE" != "$SHA" ]; then
   missing=$(comm -23 <(migrations "$LIVE") <(migrations "$SHA") | tr '\n' ' ')
-  if [ -n "${missing// /}" ]; then
-    [ "$MODE" = restore_db ] || die "$SHA lacks migrations the live build has: $missing; deploy it with restore_db to put its database back"
-    DUMP_TO_RESTORE="$DUMP_DIR/$SHA.dump"
-    [ -s "$DUMP_TO_RESTORE" ] || die "no database dump for $SHA, so it cannot be restored"
-  fi
+  [ -z "${missing// /}" ] || die "$SHA lacks migrations the live build has: $missing; deploy it with restore_db to put its database back"
 fi
 
 # The build running before image tags existed is b-code-app:latest: give it the live sha's tag.
@@ -104,19 +162,23 @@ else
 fi
 
 # ---------- data ----------
-restore_into() { # restore_into <db container> <file|->  (reads stdin with -)
-  "$DOCKER" exec -i "$1" pg_restore --clean --if-exists --no-owner -U "$PG_USER" -d "$PG_DB" < "$2" || true
-}
 DUMPED=""
+if [ "$ENVIRONMENT" = production ] && [ -n "$DUMP_TO_RESTORE" ]; then
+  # Nothing may write while the database is replaced.
+  compose "$SHA" stop app
+fi
 if [ "$ENVIRONMENT" = production ] && [ -n "$LIVE" ]; then
   mkdir -p "$DUMP_DIR"; chmod 700 "$DUMP_DIR"
   "$DOCKER" exec "$DB" pg_dump -U "$PG_USER" -Fc $(excludes) "$PG_DB" > "$DUMP_DIR/$LIVE.dump.tmp"
   mv "$DUMP_DIR/$LIVE.dump.tmp" "$DUMP_DIR/$LIVE.dump"
   DUMPED="$DUMP_DIR/$LIVE.dump"
   say "database saved to $DUMPED"
-  if [ -n "$DUMP_TO_RESTORE" ]; then
-    say "restoring the database of $SHA"
-    restore_into "$DB" "$DUMP_TO_RESTORE"
+fi
+if [ -n "$DUMP_TO_RESTORE" ]; then
+  say "restoring the database of $SHA"
+  if ! restore_into "$DB" "$DUMP_TO_RESTORE"; then
+    [ -z "$LIVE" ] || compose "$LIVE" up -d --no-build app
+    die "database restore failed; the database is unchanged and ${LIVE:-the previous build} is back up"
   fi
 fi
 if [ "$ENVIRONMENT" = staging ]; then
@@ -140,13 +202,19 @@ deadline=$((SECONDS + HEALTH_TIMEOUT))
 until eval "$HEALTH" >/dev/null 2>&1; do
   if [ "$SECONDS" -ge "$deadline" ]; then
     say "not healthy after ${HEALTH_TIMEOUT}s, rolling back"
-    if [ -n "$DUMPED" ]; then restore_into "$DB" "$DUMPED"; fi
+    # Stop it first: it restarts and migrates on every start, which would undo the restore.
+    compose "$SHA" stop app
+    restore_failed=""
+    if [ -n "$DUMPED" ] && ! restore_into "$DB" "$DUMPED"; then
+      restore_failed=1
+      say "DATABASE RESTORE FAILED: the database is as build $SHA left it"
+    fi
     if [ -n "$LIVE" ] && has_image "$LIVE"; then
-      [ "$ENVIRONMENT" = production ] && git reset --quiet --hard "$LIVE" || git checkout --quiet --detach "$LIVE"
+      if [ "$ENVIRONMENT" = production ]; then git reset --quiet --hard "$LIVE"; else git checkout --quiet --detach "$LIVE"; fi
       compose "$LIVE" up -d --no-build app
       say "back on $LIVE"
     fi
-    die "build $SHA failed its health check"
+    die "build $SHA failed its health check${restore_failed:+; the database restore failed too}"
   fi
   sleep 3
 done
